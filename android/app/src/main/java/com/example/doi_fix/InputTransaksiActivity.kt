@@ -19,6 +19,7 @@ import com.example.doi_fix.data.SessionManager
 import com.example.doi_fix.data.api.ApiClient
 import com.example.doi_fix.data.model.ScanNotaResponse
 import com.example.doi_fix.data.model.ScanTransferResponse
+import com.example.doi_fix.data.model.ScannedNotaData
 import com.example.doi_fix.data.model.ScannedTransferData
 import com.example.doi_fix.data.model.SimpleResponse
 import com.example.doi_fix.data.model.TransactionItem
@@ -289,17 +290,18 @@ class InputTransaksiActivity : AppCompatActivity() {
                 ApiClient.instance.scanNota(body).enqueue(object : Callback<ScanNotaResponse> {
                     override fun onResponse(call: Call<ScanNotaResponse>, response: Response<ScanNotaResponse>) {
                         loadingOverlay.visibility = View.GONE
-                        if (response.isSuccessful && response.body()?.success == true) {
-                            val data = response.body()?.data
-                            etTitle.setText(data?.merchant ?: "")
-                            etAmount.setText(data?.total?.toString() ?: "0")
-                            etDate.setText(data?.date ?: "")
-                            itemList.clear()
-                            data?.items?.forEach { itemList.add(it) }
-                            itemAdapter.notifyDataSetChanged()
+                        val result = response.body()
+                        if (response.isSuccessful && result?.success == true && result.data != null) {
+                            fillFormFromNotaScan(result.data)
+                        } else {
+                            val msg = result?.message ?: "Gagal membaca struk"
+                            Toast.makeText(applicationContext, "$msg. Silakan isi manual.", Toast.LENGTH_LONG).show()
                         }
                     }
-                    override fun onFailure(call: Call<ScanNotaResponse>, t: Throwable) { loadingOverlay.visibility = View.GONE }
+                    override fun onFailure(call: Call<ScanNotaResponse>, t: Throwable) {
+                        loadingOverlay.visibility = View.GONE
+                        Toast.makeText(applicationContext, "Koneksi Error: ${t.message}", Toast.LENGTH_SHORT).show()
+                    }
                 })
             } else if (mode == "SCAN_TRANSFER") {
                 val userId = sessionManager.getUserId() ?: ""
@@ -328,6 +330,40 @@ class InputTransaksiActivity : AppCompatActivity() {
         } catch (e: Exception) {
             loadingOverlay.visibility = View.GONE
             Toast.makeText(this, "Gambar tidak bisa dibaca: ${e.message}", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    // --- SCAN STRUK: isi form dari hasil AI ---
+    private fun fillFormFromNotaScan(data: ScannedNotaData) {
+        data.merchant?.trim()?.takeIf { it.isNotEmpty() }?.let { etTitle.setText(it) }
+        data.date?.trim()?.takeIf { it.matches(Regex("""\d{4}-\d{2}-\d{2}""")) }?.let { etDate.setText(it) }
+        mapNotaCategory(data.category)?.let { spCategory.setText(it, false) }
+
+        // Item tanpa nama dilewati agar daftar tetap rapi
+        itemList.clear()
+        data.items?.filter { !it.name.isNullOrBlank() }?.forEach { itemList.add(it) }
+        itemAdapter.notifyDataSetChanged()
+
+        // Total dari struk diutamakan; jika tidak terbaca, hitung dari daftar item
+        val total = data.total?.takeIf { it > 0 }
+        if (total != null) etAmount.setText(formatAmount(total)) else calculateTotalFromItems()
+
+        if (data.merchant.isNullOrBlank() && total == null && itemList.isEmpty()) {
+            Toast.makeText(this, "Struk kurang jelas, silakan lengkapi manual", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    /** Samakan kategori saran AI dengan pilihan kategori di aplikasi. */
+    private fun mapNotaCategory(raw: String?): String? {
+        val c = raw?.lowercase(Locale.ROOT)?.trim().orEmpty()
+        if (c.isEmpty()) return null
+        return when {
+            listOf("makan", "minum", "food", "resto", "kuliner").any { it in c } -> "Makan & Minum"
+            listOf("transport", "bensin", "bbm", "parkir", "tol").any { it in c } -> "Transportasi"
+            listOf("tagihan", "listrik", "pulsa", "internet", "air").any { it in c } -> "Tagihan"
+            listOf("hiburan", "film", "bioskop", "game").any { it in c } -> "Hiburan"
+            listOf("belanja", "groceries", "supermarket", "minimarket").any { it in c } -> "Belanja"
+            else -> "Lain-lain"
         }
     }
 
@@ -483,7 +519,7 @@ class InputTransaksiActivity : AppCompatActivity() {
     private fun calculateTotalFromItems() {
         var total = 0.0
         for (item in itemList) total += item.price
-        if (total > 0) etAmount.setText(total.toString())
+        if (total > 0) etAmount.setText(formatAmount(total))
     }
 
     private fun displayImage(path: String) {

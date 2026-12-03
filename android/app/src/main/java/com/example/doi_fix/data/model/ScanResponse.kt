@@ -9,11 +9,13 @@ data class ScanNotaResponse(
     val data: ScannedNotaData?
 )
 
+// Nama field mengikuti prompt di scan_nota.php (merchant_name, date, total, category, items)
 data class ScannedNotaData(
-    val merchant: String?, // Nama Toko
-    val total: Double?,    // Total Belanja
-    val date: String?,     // Tanggal
-    val items: List<TransactionItem>? // Daftar Barang (Reuse model TransactionItem)
+    @SerializedName(value = "merchant_name", alternate = ["merchant"]) val merchant: String?, // Nama Toko
+    @SerializedName("total") val total: Double?,       // Total Belanja
+    @SerializedName("date") val date: String?,         // Tanggal (YYYY-MM-DD)
+    @SerializedName("category") val category: String?, // Kategori saran AI
+    @SerializedName("items") val items: List<TransactionItem>? // Daftar Barang
 )
 
 // --- MODEL UNTUK SCAN TRANSFER (Bukti TF) ---
