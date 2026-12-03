@@ -17,6 +17,34 @@ Project ini dibuat sebagai **Project Based Learning mata kuliah Aplikasi Mobile,
 - **Chatbot "Doi"**: asisten konsultasi keuangan
 - **Profil**: edit nama dan foto profil, logout
 
+## Screenshot
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/01-splash.png" width="200"><br><sub>Splash Screen</sub></td>
+    <td align="center"><img src="docs/screenshots/02-onboarding-1.png" width="200"><br><sub>Onboarding</sub></td>
+    <td align="center"><img src="docs/screenshots/05-register.png" width="200"><br><sub>Registrasi</sub></td>
+    <td align="center"><img src="docs/screenshots/06-login.png" width="200"><br><sub>Login</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/07-home.png" width="200"><br><sub>Dashboard</sub></td>
+    <td align="center"><img src="docs/screenshots/08-sumber-dana.png" width="200"><br><sub>Sumber Dana</sub></td>
+    <td align="center"><img src="docs/screenshots/09-scan-menu.png" width="200"><br><sub>Pilih Jenis Scan</sub></td>
+    <td align="center"><img src="docs/screenshots/10-scan-form.png" width="200"><br><sub>AI Membaca Struk</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/12-grafik.png" width="200"><br><sub>Grafik</sub></td>
+    <td align="center"><img src="docs/screenshots/13-grafik-kategori.png" width="200"><br><sub>Grafik per Kategori</sub></td>
+    <td align="center"><img src="docs/screenshots/14-riwayat.png" width="200"><br><sub>Riwayat Transaksi</sub></td>
+    <td align="center"><img src="docs/screenshots/15-detail-transaksi.png" width="200"><br><sub>Detail + Bukti Struk</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/11-chatbot.png" width="200"><br><sub>Chatbot Doi</sub></td>
+    <td align="center"><img src="docs/screenshots/16-profil.png" width="200"><br><sub>Profil</sub></td>
+    <td align="center"><img src="docs/screenshots/17-edit-profil.png" width="200"><br><sub>Edit Profil</sub></td>
+  </tr>
+</table>
+
 ## Teknologi
 
 | Bagian | Teknologi |
