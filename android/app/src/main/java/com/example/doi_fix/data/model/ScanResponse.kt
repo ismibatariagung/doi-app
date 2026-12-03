@@ -1,5 +1,7 @@
 package com.example.doi_fix.data.model
 
+import com.google.gson.annotations.SerializedName
+
 // --- MODEL UNTUK SCAN STRUK (Nota) ---
 data class ScanNotaResponse(
     val success: Boolean,
@@ -15,18 +17,19 @@ data class ScannedNotaData(
 )
 
 // --- MODEL UNTUK SCAN TRANSFER (Bukti TF) ---
+// Nama field mengikuti respons scan_transfer.php
 data class ScanTransferResponse(
     val success: Boolean,
-    val message: String,
+    val message: String?,
     val data: ScannedTransferData?
 )
 
 data class ScannedTransferData(
-    val type_suggestion: String?, // "INCOME" atau "TRANSFER"
-    val amount: Double?,
-    val date: String?,
-    val sender_name: String?,     // Nama Pengirim (Khusus Income)
-    val source_bank: String?,     // Keyword Bank Asal (Khusus Transfer)
-    val dest_bank: String?,       // Keyword Bank Tujuan (Khusus Transfer)
-    val notes: String?            // Catatan
+    @SerializedName("type_suggestion") val typeSuggestion: String?, // INCOME / EXPENSE / TRANSFER / UNKNOWN
+    @SerializedName("amount") val amount: Double?,
+    @SerializedName("date") val date: String?,
+    @SerializedName("sender_name") val senderName: String?,
+    @SerializedName(value = "sender_bank", alternate = ["source_bank"]) val senderBank: String?,
+    @SerializedName("receiver_name") val receiverName: String?,
+    @SerializedName(value = "receiver_bank", alternate = ["dest_bank"]) val receiverBank: String?
 )

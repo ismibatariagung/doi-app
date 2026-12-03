@@ -18,11 +18,24 @@ $category         = $_POST['category'] ?? '';
 $merchant_name    = $_POST['merchant_name'] ?? '';
 $notes            = $_POST['notes'] ?? ''; // Pastikan di Android key-nya 'notes'
 $transaction_date = $_POST['transaction_date'] ?? date('Y-m-d');
+$dest_wallet_id   = (int) ($_POST['dest_wallet_id'] ?? 0); // Khusus TRANSFER
 
 // Validasi input wajib
 if (empty($user_id) || empty($wallet_id) || empty($amount)) {
     echo json_encode(['success' => false, 'message' => 'Data tidak lengkap']);
     exit();
+}
+
+// Validasi khusus transfer antar dompet
+if ($type === 'TRANSFER') {
+    if ($dest_wallet_id <= 0) {
+        echo json_encode(['success' => false, 'message' => 'Dompet tujuan transfer belum dipilih']);
+        exit();
+    }
+    if ($dest_wallet_id == (int) $wallet_id) {
+        echo json_encode(['success' => false, 'message' => 'Dompet asal dan tujuan tidak boleh sama']);
+        exit();
+    }
 }
 
 $image_name = null; // Default null jika tidak ada gambar (manual)
@@ -72,14 +85,31 @@ try {
                 NOW()
             )";
 
+    // Simpan transaksi + update saldo sebagai satu kesatuan (gagal satu, batal semua)
+    mysqli_begin_transaction($conn);
+
     if (mysqli_query($conn, $sql)) {
         // 5. UPDATE SALDO DOMPET SECARA OTOMATIS
         if ($type === 'INCOME') {
-            $update_wallet = "UPDATE wallets SET balance = balance + $amount WHERE id = '$wallet_id'";
+            $updates = ["UPDATE wallets SET balance = balance + $amount WHERE id = '$wallet_id'"];
+        } elseif ($type === 'TRANSFER') {
+            // Pindah dana: kurangi dompet asal, tambah dompet tujuan (milik user yang sama)
+            $updates = [
+                "UPDATE wallets SET balance = balance - $amount WHERE id = '$wallet_id' AND user_id = '$user_id'",
+                "UPDATE wallets SET balance = balance + $amount WHERE id = $dest_wallet_id AND user_id = '$user_id'",
+            ];
         } else {
-            $update_wallet = "UPDATE wallets SET balance = balance - $amount WHERE id = '$wallet_id'";
+            $updates = ["UPDATE wallets SET balance = balance - $amount WHERE id = '$wallet_id'"];
         }
-        mysqli_query($conn, $update_wallet);
+
+        foreach ($updates as $update_wallet) {
+            if (!mysqli_query($conn, $update_wallet) || mysqli_affected_rows($conn) !== 1) {
+                mysqli_rollback($conn);
+                if ($image_name) @unlink($target_dir . $image_name);
+                throw new Exception("Gagal memperbarui saldo dompet");
+            }
+        }
+        mysqli_commit($conn);
 
         echo json_encode([
             'success' => true, 
@@ -87,6 +117,7 @@ try {
             'image_saved' => $image_name // Untuk verifikasi di Logcat Android
         ]);
     } else {
+        mysqli_rollback($conn);
         throw new Exception("Gagal simpan ke database: " . mysqli_error($conn));
     }
 

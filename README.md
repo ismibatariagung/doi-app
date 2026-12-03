@@ -11,6 +11,7 @@ Project ini dibuat sebagai **Project Based Learning mata kuliah Aplikasi Mobile,
 - **Sumber Dana**: kelola dompet (Bank BRI/BCA/Mandiri/BNI/BTN, DANA, GoPay, OVO, ShopeePay, LinkAja, Tunai)
 - **Input Transaksi**: pengeluaran, pemasukan, dan transfer, dengan lampiran foto
 - **Scan Struk dengan AI**: foto dari kamera atau galeri, diekstrak oleh Gemini
+- **Scan Bukti Transfer dengan AI**: jenis transaksi (masuk/keluar/pindah dompet), nominal, tanggal, dan dompet terisi otomatis
 - **Grafik**: line chart dan pie chart per kategori, filter mingguan/bulanan/tahunan
 - **Riwayat**: infinite scroll, pencarian, filter tanggal, detail transaksi
 - **Chatbot "Doi"**: asisten konsultasi keuangan
@@ -69,6 +70,5 @@ Min SDK 29 (Android 10), target SDK 36.
 
 ## Catatan Pengembangan
 
-- Scan bukti transfer di sisi Android belum selesai (baru scan struk yang aktif).
 - Daftar barang hasil scan belum ikut disimpan ke database.
 - Sebagian query backend masih menyusun SQL dari input langsung. Untuk produksi, sebaiknya semua diganti ke prepared statement.

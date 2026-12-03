@@ -18,6 +18,8 @@ import androidx.recyclerview.widget.RecyclerView
 import com.example.doi_fix.data.SessionManager
 import com.example.doi_fix.data.api.ApiClient
 import com.example.doi_fix.data.model.ScanNotaResponse
+import com.example.doi_fix.data.model.ScanTransferResponse
+import com.example.doi_fix.data.model.ScannedTransferData
 import com.example.doi_fix.data.model.SimpleResponse
 import com.example.doi_fix.data.model.TransactionItem
 import com.example.doi_fix.data.model.Wallet
@@ -71,6 +73,9 @@ class InputTransaksiActivity : AppCompatActivity() {
     private var transactionType: String = "EXPENSE"
     private var walletList: List<Wallet> = ArrayList()
     private var photoFile: File? = null // Untuk menyimpan file gambar yang akan diupload
+
+    // Hasil scan transfer yang dompetnya belum bisa dipilih karena daftar dompet belum termuat
+    private var pendingTransferScan: ScannedTransferData? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -166,14 +171,32 @@ class InputTransaksiActivity : AppCompatActivity() {
             return
         }
 
-        val selectedWallet = walletList.find { "${it.walletName} (Rp ${it.balance})" == sourceWalletName }
+        val selectedWallet = walletList.find { walletLabel(it) == sourceWalletName }
         if (selectedWallet == null) {
             Toast.makeText(this, "Dompet tidak valid", Toast.LENGTH_SHORT).show()
             return
         }
 
+        // Khusus transfer antar dompet: dompet tujuan wajib dan harus berbeda
+        var destWallet: Wallet? = null
+        if (transactionType == "TRANSFER") {
+            destWallet = walletList.find { walletLabel(it) == spDestWallet.text.toString() }
+            if (destWallet == null) {
+                Toast.makeText(this, "Pilih dompet tujuan transfer", Toast.LENGTH_SHORT).show()
+                return
+            }
+            if (destWallet.id == selectedWallet.id) {
+                Toast.makeText(this, "Dompet asal dan tujuan tidak boleh sama", Toast.LENGTH_SHORT).show()
+                return
+            }
+        }
+
         // Siapkan Catatan (Notes)
-        val notes = if (transactionType == "INCOME" && sender.isNotEmpty()) "Dari: $sender. $title" else title
+        val notes = when {
+            transactionType == "INCOME" && sender.isNotEmpty() -> "Dari: $sender. $title"
+            transactionType == "TRANSFER" && destWallet != null -> "Ke: ${destWallet.walletName}. $title"
+            else -> title
+        }
 
         val userId = sessionManager.getUserId() ?: return
         loadingOverlay.visibility = View.VISIBLE
@@ -187,6 +210,7 @@ class InputTransaksiActivity : AppCompatActivity() {
         val merchantReq = title.toRequestBody("text/plain".toMediaTypeOrNull())
         val notesReq = notes.toRequestBody("text/plain".toMediaTypeOrNull())
         val dateReq = date.toRequestBody("text/plain".toMediaTypeOrNull())
+        val destWalletReq = destWallet?.id?.toRequestBody("text/plain".toMediaTypeOrNull())
 
         // 2. Siapkan Part Gambar (Bisa NULL jika input manual)
         var imagePart: MultipartBody.Part? = null
@@ -198,7 +222,7 @@ class InputTransaksiActivity : AppCompatActivity() {
         // 3. Panggil API Multipart
         ApiClient.instance.addTransactionWithImage(
             userIdReq, walletIdReq, amountReq, typeReq,
-            categoryReq, merchantReq, notesReq, dateReq, imagePart
+            categoryReq, merchantReq, notesReq, dateReq, imagePart, destWalletReq
         ).enqueue(object : Callback<SimpleResponse> {
             override fun onResponse(call: Call<SimpleResponse>, response: Response<SimpleResponse>) {
                 loadingOverlay.visibility = View.GONE
@@ -277,10 +301,138 @@ class InputTransaksiActivity : AppCompatActivity() {
                     }
                     override fun onFailure(call: Call<ScanNotaResponse>, t: Throwable) { loadingOverlay.visibility = View.GONE }
                 })
+            } else if (mode == "SCAN_TRANSFER") {
+                val userId = sessionManager.getUserId() ?: ""
+                val userIdReq = userId.toRequestBody("text/plain".toMediaTypeOrNull())
+
+                ApiClient.instance.scanTransfer(body, userIdReq).enqueue(object : Callback<ScanTransferResponse> {
+                    override fun onResponse(call: Call<ScanTransferResponse>, response: Response<ScanTransferResponse>) {
+                        loadingOverlay.visibility = View.GONE
+                        val result = response.body()
+                        if (response.isSuccessful && result?.success == true && result.data != null) {
+                            fillFormFromTransferScan(result.data)
+                        } else {
+                            val msg = result?.message ?: "Gagal membaca bukti transfer"
+                            Toast.makeText(applicationContext, "$msg. Silakan isi manual.", Toast.LENGTH_LONG).show()
+                        }
+                    }
+
+                    override fun onFailure(call: Call<ScanTransferResponse>, t: Throwable) {
+                        loadingOverlay.visibility = View.GONE
+                        Toast.makeText(applicationContext, "Koneksi Error: ${t.message}", Toast.LENGTH_SHORT).show()
+                    }
+                })
+            } else {
+                loadingOverlay.visibility = View.GONE
             }
-            // ... (logika SCAN_TRANSFER sama seperti sebelumnya)
-        } catch (e: Exception) { loadingOverlay.visibility = View.GONE }
+        } catch (e: Exception) {
+            loadingOverlay.visibility = View.GONE
+            Toast.makeText(this, "Gambar tidak bisa dibaca: ${e.message}", Toast.LENGTH_SHORT).show()
+        }
     }
+
+    // --- SCAN TRANSFER: isi form dari hasil AI ---
+    private fun fillFormFromTransferScan(data: ScannedTransferData) {
+        // 1. Jenis transaksi (ditentukan backend dari pencocokan nama user)
+        when (data.typeSuggestion?.uppercase(Locale.ROOT)) {
+            "INCOME" -> setTransactionType("INCOME")
+            "EXPENSE" -> setTransactionType("EXPENSE")
+            "TRANSFER" -> setTransactionType("TRANSFER")
+            else -> Toast.makeText(
+                this,
+                "Jenis transaksi tidak terdeteksi, silakan pilih manual",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+
+        // 2. Nominal & tanggal
+        data.amount?.takeIf { it > 0 }?.let { etAmount.setText(formatAmount(it)) }
+        data.date?.trim()?.takeIf { it.matches(Regex("""\d{4}-\d{2}-\d{2}""")) }?.let { etDate.setText(it) }
+
+        // 3. Keterangan
+        val sender = data.senderName?.trim().orEmpty()
+        val receiver = data.receiverName?.trim().orEmpty()
+        when (transactionType) {
+            "INCOME" -> {
+                etSender.setText(sender)
+                etTitle.setText(if (sender.isNotEmpty()) "Transfer dari $sender" else "Transfer masuk")
+            }
+            "EXPENSE" -> {
+                etTitle.setText(if (receiver.isNotEmpty()) "Transfer ke $receiver" else "Transfer keluar")
+                if (spCategory.text.isNullOrBlank()) spCategory.setText("Lain-lain", false)
+            }
+            "TRANSFER" -> {
+                val from = data.senderBank?.trim().orEmpty()
+                val to = data.receiverBank?.trim().orEmpty()
+                etTitle.setText(if (from.isNotEmpty() && to.isNotEmpty()) "Pindah dana $from ke $to" else "Pindah dana")
+            }
+        }
+
+        // 4. Pilih dompet otomatis (tunggu daftar dompet jika belum termuat)
+        pendingTransferScan = data
+        if (walletList.isNotEmpty()) applyTransferWallets()
+    }
+
+    private fun applyTransferWallets() {
+        val data = pendingTransferScan ?: return
+        pendingTransferScan = null
+
+        val senderWallet = findWalletByBank(data.senderBank)
+        val receiverWallet = findWalletByBank(data.receiverBank)
+
+        when (transactionType) {
+            // Uang masuk: dompet yang dipilih adalah bank penerima
+            "INCOME" -> receiverWallet?.let { spSourceWallet.setText(walletLabel(it), false) }
+            // Uang keluar: dompet yang dipilih adalah bank pengirim
+            "EXPENSE" -> senderWallet?.let { spSourceWallet.setText(walletLabel(it), false) }
+            else -> {
+                senderWallet?.let { spSourceWallet.setText(walletLabel(it), false) }
+                if (receiverWallet != null && receiverWallet.id != senderWallet?.id) {
+                    spDestWallet.setText(walletLabel(receiverWallet), false)
+                }
+            }
+        }
+    }
+
+    private fun setTransactionType(type: String) {
+        when (type) {
+            "EXPENSE" -> rgType.check(R.id.rbExpense)
+            "INCOME" -> rgType.check(R.id.rbIncome)
+            "TRANSFER" -> rgType.check(R.id.rbTransfer)
+        }
+        updateFormVisibility(type)
+    }
+
+    private fun walletLabel(wallet: Wallet) = "${wallet.walletName} (Rp ${wallet.balance})"
+
+    /** Cocokkan nama bank hasil AI (mis. "Bank Central Asia", "BRI", "GoPay") dengan dompet user. */
+    private fun findWalletByBank(bank: String?): Wallet? {
+        val bankWords = bankKeywords(bank ?: return null)
+        if (bankWords.isEmpty()) return null
+        return walletList.firstOrNull { wallet ->
+            bankKeywords(wallet.walletName).any { it in bankWords }
+        }
+    }
+
+    private fun bankKeywords(raw: String): Set<String> {
+        var s = raw.uppercase(Locale.ROOT)
+        val aliases = mapOf(
+            "BANK CENTRAL ASIA" to "BCA",
+            "BANK RAKYAT INDONESIA" to "BRI",
+            "BANK NEGARA INDONESIA" to "BNI",
+            "BANK TABUNGAN NEGARA" to "BTN",
+            "GO-PAY" to "GOPAY",
+            "GO PAY" to "GOPAY",
+            "SHOPEE PAY" to "SHOPEEPAY",
+            "LINK AJA" to "LINKAJA"
+        )
+        aliases.forEach { (full, short) -> s = s.replace(full, short) }
+        val ignored = setOf("BANK", "PT", "TBK", "PERSERO", "DOMPET", "INDONESIA", "")
+        return s.split(Regex("[^A-Z0-9]+")).filter { it !in ignored }.toSet()
+    }
+
+    private fun formatAmount(value: Double): String =
+        if (value % 1.0 == 0.0) value.toLong().toString() else value.toString()
 
     private fun getFileFromUri(uri: Uri): File? {
         return try {
@@ -298,10 +450,13 @@ class InputTransaksiActivity : AppCompatActivity() {
             override fun onResponse(call: Call<WalletResponse>, response: Response<WalletResponse>) {
                 if (response.isSuccessful && response.body()?.success == true) {
                     walletList = response.body()?.data ?: emptyList()
-                    val walletNames = walletList.map { "${it.walletName} (Rp ${it.balance})" }
+                    val walletNames = walletList.map { walletLabel(it) }
                     val adapter = ArrayAdapter(this@InputTransaksiActivity, android.R.layout.simple_dropdown_item_1line, walletNames)
                     spSourceWallet.setAdapter(adapter)
                     spDestWallet.setAdapter(adapter)
+
+                    // Hasil scan transfer datang lebih dulu? Pilih dompetnya sekarang
+                    applyTransferWallets()
                 }
             }
             override fun onFailure(call: Call<WalletResponse>, t: Throwable) { }

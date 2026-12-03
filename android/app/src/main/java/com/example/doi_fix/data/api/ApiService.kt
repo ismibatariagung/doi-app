@@ -113,7 +113,8 @@ interface ApiService {
         @Part("merchant_name") merchantName: RequestBody,
         @Part("notes") notes: RequestBody,
         @Part("transaction_date") date: RequestBody,
-        @Part image: MultipartBody.Part? // Nullable jika input manual tanpa gambar
+        @Part image: MultipartBody.Part?, // Nullable jika input manual tanpa gambar
+        @Part("dest_wallet_id") destWalletId: RequestBody? = null // Khusus TRANSFER
     ): Call<SimpleResponse>
 
     @Multipart
