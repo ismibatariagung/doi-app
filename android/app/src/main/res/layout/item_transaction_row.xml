@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:paddingHorizontal="12dp"
+    android:paddingVertical="8dp"
+    android:gravity="center_vertical"
+    android:background="@drawable/bg_white_rounded"
+    android:layout_marginBottom="8dp"
+    android:elevation="2dp">
+
+    <EditText
+        android:id="@+id/etItemName"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:hint="Nama Barang"
+        android:textSize="14sp"
+        android:textColor="@color/black"
+        android:background="@null"
+        android:inputType="textCapWords"
+        android:paddingEnd="8dp"
+        android:importantForAutofill="no" />
+
+    <TextView
+        android:id="@+id/tvQty"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="1x"
+        android:textStyle="bold"
+        android:textSize="12sp"
+        android:textColor="#757575"
+        android:background="@drawable/bg_input_field"
+        android:paddingHorizontal="6dp"
+        android:paddingVertical="2dp"
+        android:layout_marginEnd="8dp"/>
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Rp"
+        android:textSize="14sp"
+        android:textColor="@color/black"
+        android:layout_marginEnd="2dp"/>
+
+    <EditText
+        android:id="@+id/etItemPrice"
+        android:layout_width="80dp"
+        android:layout_height="wrap_content"
+        android:hint="0"
+        android:inputType="number"
+        android:textSize="14sp"
+        android:textStyle="bold"
+        android:textColor="@color/black"
+        android:gravity="end"
+        android:background="@null"
+        android:importantForAutofill="no"/>
+
+    <ImageView
+        android:id="@+id/btnDelete"
+        android:layout_width="28dp"
+        android:layout_height="28dp"
+        android:src="@drawable/ic_close"
+        android:padding="6dp"
+        app:tint="#F44336"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:layout_marginStart="8dp"
+        android:contentDescription="Hapus Item"/>
+
+</LinearLayout>
